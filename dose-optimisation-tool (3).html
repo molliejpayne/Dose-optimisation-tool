@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dose Optimisation Planning Tool</title>
+<style>
+  :root {
+    --pink:   #D14B8C;
+    --blue:   #6A8CC9;
+    --teal:   #3AADA8;
+    --soft-bg:#F9F5FB;
+    --text:   #2D2D2D;
+    --muted:  #6B6B7B;
+    --border: #E2D9EE;
+    --warn:   #E8A838;
+    --radius: 14px;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--soft-bg); color:var(--text); min-height:100vh; padding:2rem 1rem 4rem; }
+
+  header { text-align:center; margin-bottom:2.5rem; }
+  .header-pill { display:inline-block; background:linear-gradient(135deg,var(--pink),var(--blue)); color:#fff; font-size:0.75rem; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; padding:4px 14px; border-radius:999px; margin-bottom:0.75rem; }
+  h1 { font-size:clamp(1.4rem,3vw,2.1rem); font-weight:700; line-height:1.2; margin-bottom:0.5rem; }
+  h1 span { color:var(--pink); }
+  .subtitle { font-size:0.95rem; color:var(--muted); max-width:580px; margin:0 auto; line-height:1.6; }
+
+  .container { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:1.25rem; }
+
+  .card { background:#fff; border:1.5px solid var(--border); border-radius:var(--radius); padding:1.6rem 1.75rem; }
+  .card-title { font-size:0.95rem; font-weight:700; color:var(--pink); margin-bottom:1.1rem; display:flex; align-items:center; gap:8px; }
+  .icon { width:26px; height:26px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .icon-pink { background:#FBE8F3; } .icon-teal { background:#E0F5F4; }
+
+  .field { margin-bottom:1.15rem; }
+  .field:last-child { margin-bottom:0; }
+  label.field-label { display:block; font-size:0.88rem; font-weight:600; color:var(--text); margin-bottom:0.45rem; }
+  .field-hint { font-size:0.78rem; color:var(--muted); margin-top:0.3rem; line-height:1.5; }
+
+  .select-wrap { position:relative; }
+  .select-wrap::after { content:"v"; position:absolute; right:12px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--muted); font-size:0.75rem; }
+  select { width:100%; padding:9px 32px 9px 12px; border:1.5px solid var(--border); border-radius:9px; font-size:0.92rem; color:var(--text); background:#fff; appearance:none; font-family:inherit; transition:border-color .2s; }
+  select:focus { outline:none; border-color:var(--pink); }
+
+  .toggle-group { display:flex; gap:7px; flex-wrap:wrap; margin-top:0.6rem; }
+  .toggle-group input[type="radio"] { display:none; }
+  .toggle-group label { cursor:pointer; padding:7px 16px; border:1.5px solid var(--border); border-radius:999px; font-size:0.84rem; font-weight:500; color:var(--muted); transition:all .15s; margin:0; user-select:none; }
+  .toggle-group input[type="radio"]:checked + label { border-color:var(--pink); background:#FBE8F3; color:var(--pink); font-weight:700; }
+
+  .notice { border-radius:10px; padding:1rem 1.2rem; font-size:0.85rem; line-height:1.65; }
+  .notice-amber { background:#FEF5E7; border:1.5px solid #F0D49A; color:#7A5000; }
+  .notice-pink  { background:#FBE8F3; border:1.5px solid #EEC0DA; color:#7a1f50; }
+  .notice strong { display:block; margin-bottom:3px; }
+
+  .btn { display:block; width:100%; padding:13px; border:none; border-radius:var(--radius); font-size:1rem; font-weight:700; cursor:pointer; transition:opacity .2s,transform .1s; }
+  .btn:active { transform:scale(0.99); }
+  .btn-primary { background:linear-gradient(135deg,var(--pink),var(--blue)); color:#fff; }
+  .btn-primary:hover { opacity:0.91; }
+  .btn-reset { background:transparent; border:1.5px solid var(--border); color:var(--muted); font-size:0.88rem; margin-top:0.6rem; padding:9px; }
+  .btn-reset:hover { background:#f3f0f8; }
+
+  #results { display:none; }
+
+  .results-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:1.1rem; }
+  @media(max-width:480px){ .results-grid{grid-template-columns:1fr;} }
+
+  .result-card { border-radius:10px; padding:1rem 1.15rem; border:1.5px solid transparent; }
+  .result-card.pink  { background:#FBE8F3; border-color:#EEC0DA; }
+  .result-card.blue  { background:#E8EEF9; border-color:#C0CEEA; }
+  .result-card.teal  { background:#E0F5F4; border-color:#A8DDD9; }
+  .result-card.amber { background:#FEF5E7; border-color:#F0D49A; }
+  .result-label { font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:var(--muted); margin-bottom:3px; }
+  .result-value { font-size:1.9rem; font-weight:800; line-height:1; margin-bottom:3px; }
+  .result-card.pink  .result-value { color:var(--pink); }
+  .result-card.blue  .result-value { color:var(--blue); }
+  .result-card.teal  .result-value { color:var(--teal); }
+  .result-card.amber .result-value { color:var(--warn); }
+  .result-sub { font-size:0.76rem; color:var(--muted); line-height:1.4; }
+
+  .stopping-box { background:#E0F5F4; border:1.5px solid #A8DDD9; border-radius:10px; padding:1rem 1.2rem; margin-bottom:1rem; font-size:0.85rem; color:#1a4f4c; line-height:1.65; }
+  .stopping-box strong { display:block; margin-bottom:4px; font-size:0.88rem; }
+
+  .warn-box { background:#FEF5E7; border:1.5px solid #F0D49A; border-radius:10px; padding:1rem 1.2rem; margin-bottom:1rem; font-size:0.85rem; color:#7A5000; line-height:1.65; display:none; }
+
+  .info-row { display:flex; align-items:flex-start; gap:10px; padding:0.65rem 0; border-bottom:1px solid #f0eaf7; font-size:0.84rem; line-height:1.55; color:var(--muted); }
+  .info-row:last-child { border-bottom:none; }
+  .info-dot { width:7px; height:7px; border-radius:50%; margin-top:5px; flex-shrink:0; }
+
+  .extrap-note { font-size:0.75rem; color:var(--muted); font-style:italic; margin-top:4px; }
+
+  footer { text-align:center; margin-top:2.5rem; font-size:0.78rem; color:var(--muted); line-height:1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-pill">Bayesian Planning Tool</div>
+  <h1>Dose Optimisation in<br/><span>Complex Interventions</span></h1>
+  <p class="subtitle">Plan a two-stage Bayesian adaptive design for dose selection and confirmation in complex intervention trials.</p>
+</header>
+
+<div class="container">
+
+  <div class="notice notice-amber">
+    <strong>This tool covers Bayesian adaptive designs only.</strong>
+    A frequentist analysis at stage two is an acceptable alternative; however this tool does not provide sample size recommendations for a frequentist framework. If you prefer a frequentist approach, please consult a statistician for appropriate sample size calculations.
+  </div>
+
+  <div class="notice notice-pink">
+    <strong>Dose selection is based on treatment effect only.</strong>
+    This design selects the dose with the largest average treatment effect. It does not account for heterogeneity in outcomes. If a more homogeneous dose with a smaller but more stable effect is preferred, for example in contexts where outcome variability is clinically important such as suicide prevention, this design is not appropriate for your trial.
+  </div>
+
+  <div class="card">
+    <div class="card-title"><div class="icon icon-pink">1</div>Trial characteristics</div>
+
+    <div class="field">
+      <label class="field-label" for="n-doses">How many doses are you comparing at stage one?</label>
+      <div class="select-wrap">
+        <select id="n-doses">
+          <option value="">Select number of doses</option>
+          <option value="3">3 doses</option>
+          <option value="4">4 doses</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label">How many doses do you expect to be active?</label>
+      <div class="toggle-group">
+        <input type="radio" name="active" id="a-one" value="one" checked/>
+        <label for="a-one">One active dose</label>
+        <input type="radio" name="active" id="a-multi" value="multiple"/>
+        <label for="a-multi">Multiple active doses</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label">What is the expected effect size of the best dose?</label>
+      <p class="field-hint">Based on Cohen's conventions: moderately small = 0.3 to 0.5, moderate = 0.5 to 0.8, large = 0.8 and above. Effect sizes below 0.4 will require considerably more participants than the values shown here.</p>
+      <div class="toggle-group">
+        <input type="radio" name="effect" id="e-small" value="small" checked/>
+        <label for="e-small">Moderately small (0.3 to 0.5)</label>
+        <input type="radio" name="effect" id="e-mod" value="moderate"/>
+        <label for="e-mod">Moderate (0.5 to 0.8)</label>
+        <input type="radio" name="effect" id="e-large" value="large"/>
+        <label for="e-large">Large (0.8 and above)</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="power">Target power level</label>
+      <div class="select-wrap">
+        <select id="power">
+          <option value="80" selected>80%</option>
+          <option value="90">90%</option>
+        </select>
+      </div>
+      <p class="field-hint">80% is the conventional minimum. Higher power requires larger samples.</p>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="generate()">Generate recommendations</button>
+
+  <div id="results">
+    <div class="card">
+      <div class="card-title"><div class="icon icon-teal">2</div>Your recommendations</div>
+
+      <div class="stopping-box">
+        <strong>Recommended stopping rule: futility threshold = 0.6</strong>
+        Stop at stage one if the posterior probability that the best dose is efficacious is less than 0.6. Simulation evidence shows this provides the best balance, stopping very few active trials (0.7 to 7.6% across scenarios) while maintaining type I error at 5.1% under the null. A threshold of 0.8 is too conservative and incorrectly stops up to 18% of trials where a genuine moderate effect exists.
+      </div>
+
+      <div id="warn-box" class="warn-box"><span id="warn-text"></span></div>
+
+      <div class="results-grid">
+        <div class="result-card pink">
+          <div class="result-label">Stage 1 sample size</div>
+          <div class="result-value" id="res-s1n">-</div>
+          <div class="result-sub" id="res-s1-sub"></div>
+        </div>
+        <div class="result-card blue">
+          <div class="result-label">Stage 2 sample size</div>
+          <div class="result-value" id="res-s2n">-</div>
+          <div class="result-sub" id="res-s2-sub"></div>
+        </div>
+        <div class="result-card teal">
+          <div class="result-label">Total sample size</div>
+          <div class="result-value" id="res-total">-</div>
+          <div class="result-sub" id="res-total-sub"></div>
+        </div>
+        <div class="result-card amber">
+          <div class="result-label">Correct selection rate</div>
+          <div class="result-value" id="res-csr">-</div>
+          <div class="result-sub" id="res-csr-sub"></div>
+        </div>
+      </div>
+      <div id="extrap-note" class="extrap-note" style="margin-bottom:0.75rem;display:none;"></div>
+
+      <div id="guidance-rows"></div>
+    </div>
+    <button class="btn btn-reset" onclick="reset()">Start again</button>
+  </div>
+
+  <div class="card" style="border-style:dashed;">
+    <div class="card-title" style="color:var(--muted);font-size:0.85rem;margin-bottom:0.65rem;">
+      <div class="icon icon-teal" style="font-size:12px">i</div>About this tool
+    </div>
+    <p style="font-size:0.82rem;color:var(--muted);line-height:1.7;">
+      Recommendations are based on a Monte Carlo simulation study (1000 repetitions per scenario) evaluating a two-stage Bayesian adaptive design for dose optimisation in complex interventions. Stage one uses probability of being the best dose as the selection criterion. Stage two uses an informative prior derived from the stage one posterior of the selected dose. Sample sizes assume a 1:2 stage one to stage two ratio. A futility threshold of 0.6 is recommended based on simulation evidence.
+      <br/><br/>
+      <strong>Reference:</strong> Payne, M., Hardy, A., Carter, B., Emsley, R. 'A Practical Bayesian Seamless Phase II/III Trial Design for Dose Selection in Complex Interventions: A Simulation Study'.
+    </p>
+  </div>
+
+</div>
+
+<footer>Built to support trialists planning adaptive dose-finding studies in complex interventions.</footer>
+
+<script>
+/*
+  Lookup structure: LOOKUP[nDoses][active][effect][power]
+  s1n / s2n: from simulation table where available
+  extrap: true = values extrapolated from power curves, not directly simulated
+  csr: correct selection rate (% of continuing trials)
+  overall_power: overall power from simulation
+*/
+const LOOKUP = {
+
+  "4": {
+    one: {
+      large: {
+        "80": { s1n:50,  s2n:150, csr:"77%",  overall_power:"97%", extrap:false },
+        "90": { s1n:100, s2n:200, csr:"97%",  overall_power:"97%+", extrap:false }
+      },
+      small: {
+        "80": { s1n:250, s2n:200, csr:"82%",  overall_power:"80%", extrap:false },
+        "90": { s1n:300, s2n:250, csr:"~88%", overall_power:"~90%", extrap:true }
+      },
+      moderate: {
+        "80": { s1n:250, s2n:200, csr:"82%",  overall_power:"80%", extrap:false },
+        "90": { s1n:300, s2n:250, csr:"~88%", overall_power:"~90%", extrap:true }
+      }
+    },
+    multiple: {
+      moderate: {
+        "80": { s1n:100, s2n:200, csr:"72%",  overall_power:"88%", extrap:false },
+        "90": { s1n:150, s2n:200, csr:"~80%", overall_power:"~90%", extrap:true }
+      },
+      large: {
+        "80": { s1n:50,  s2n:150, csr:"75%",  overall_power:"95%", extrap:false },
+        "90": { s1n:100, s2n:200, csr:"~84%", overall_power:"~95%+", extrap:true }
+      },
+      small: {
+        "80": { s1n:100, s2n:200, csr:"72%",  overall_power:"88%", extrap:false },
+        "90": { s1n:150, s2n:200, csr:"~80%", overall_power:"~90%", extrap:true }
+      }
+    }
+  },
+
+  "3": {
+    one: {
+      small: {
+        "80": { s1n:125, s2n:200, csr:"75%",  overall_power:"80%", extrap:false },
+        "90": { s1n:200, s2n:200, csr:"~85%", overall_power:"~90%", extrap:true }
+      },
+      moderate: {
+        "80": { s1n:125, s2n:200, csr:"75%",  overall_power:"80%", extrap:false },
+        "90": { s1n:200, s2n:200, csr:"~85%", overall_power:"~90%", extrap:true }
+      },
+      large: {
+        "80": { s1n:50,  s2n:150, csr:"~90%", overall_power:"~95%", extrap:false },
+        "90": { s1n:100, s2n:200, csr:"~95%", overall_power:"~97%", extrap:true }
+      }
+    },
+    multiple: {
+      moderate: {
+        "80": { s1n:125, s2n:200, csr:"79%",  overall_power:"82%", extrap:false },
+        "90": { s1n:175, s2n:200, csr:"~85%", overall_power:"~90%", extrap:true }
+      },
+      small: {
+        "80": { s1n:125, s2n:200, csr:"79%",  overall_power:"82%", extrap:false },
+        "90": { s1n:175, s2n:200, csr:"~85%", overall_power:"~90%", extrap:true }
+      },
+      large: {
+        "80": { s1n:50,  s2n:150, csr:"~85%", overall_power:"~92%", extrap:false },
+        "90": { s1n:100, s2n:200, csr:"~90%", overall_power:"~95%", extrap:true }
+      }
+    }
+  }
+};
+
+// Notes keyed by [active][effect]
+const NOTES = {
+  one: {
+    large: [
+      "With one large dominant effect, the correct dose is identified reliably at small stage one samples. The trial is incorrectly stopped in fewer than 1% of simulations across all sample sizes.",
+      "Conditional power when the correct dose is selected approaches 100% (Bayesian). Bias is negligible with nominal credible interval coverage consistently achieved.",
+      "This is the most efficient scenario for this design. Both Bayesian and frequentist stage two analyses perform well, but the Bayesian design requires fewer participants overall."
+    ],
+    small: [
+      "With one moderately small active dose, correct dose selection becomes the main challenge. A larger stage one sample is needed to reliably distinguish the active dose from those with no effect.",
+      "Conditional power when the correct dose is chosen is substantially higher than overall power, reflecting that the bottleneck is at dose selection rather than stage two estimation.",
+      "Effect sizes below 0.4 will require considerably more participants than shown here. If the anticipated effect is close to 0.3, consider increasing stage one sample size further and consulting a statistician."
+    ],
+    moderate: [
+      "With one moderately small active dose among four, a large stage one sample is needed to reliably identify the correct dose. Overall power is primarily limited by correct dose selection rate.",
+      "Conditional power when the correct dose is selected reaches approximately 89 to 91% (Bayesian), demonstrating that the stage two analysis performs well once the right dose is taken forward.",
+      "Consider whether all doses are necessary. If three doses are feasible, this reduces the stage one requirement substantially and improves correct selection rates."
+    ]
+  },
+  multiple: {
+    large: [
+      "With multiple active doses at large effects, the design performs very well. Either of the best doses being selected is a satisfactory outcome and conditional power is high.",
+      "The trial is stopped incorrectly in fewer than 1% of simulations. Overall power is high even at smaller total sample sizes.",
+      "Bias is low and credible interval coverage is nominal across all continuing simulations. The informative prior at stage two stabilises estimates effectively."
+    ],
+    moderate: [
+      "With multiple active doses, selecting any of the best doses is a satisfactory outcome. The reported correct selection rate reflects selection of one of the better-performing doses.",
+      "Conditional power when one of the best doses is chosen reaches approximately 90 to 95% (Bayesian). Overall power is somewhat lower because a proportion of simulations select an inferior dose.",
+      "The informative prior provides some protection when a suboptimal dose is carried forward, pulling stage two estimates toward the true effect. A sensitivity analysis on prior specification is recommended."
+    ],
+    small: [
+      "With multiple moderately small active doses, the design relies on distinguishing between doses with similar, modest effects. A reasonable stage one sample is needed to do this reliably.",
+      "When one of the better doses is selected, conditional power is substantially higher than overall power. The stage two Bayesian analysis performs well once a good dose is taken forward.",
+      "Because effects are in a similar range, either of the better doses being selected leads to comparable stage two results. Bias is low and credible interval coverage is nominal."
+    ]
+  }
+};
+
+const WARN = {
+  one: {
+    small_4: "Four doses with a moderately small active effect is a demanding scenario. A total sample of 450 is needed for 80% power, with correct selection only achieved in around 58 to 82% of simulations depending on stage one size. Consider whether reducing to three doses is feasible, which substantially reduces sample size requirements.",
+    small_3: null,
+    large_any: null,
+    moderate_4: "Four doses with a moderately small active effect is a demanding scenario. A total sample of 450 is needed for 80% power. Consider whether reducing to three doses is feasible."
+  },
+  multiple: {
+    any: "This design selects the dose with the largest average treatment effect. Where two doses have different levels of variability in outcomes, the dose with higher variability but larger mean effect will be preferentially selected. If a more stable dose is clinically preferable, the selection criterion would need to be modified."
+  }
+};
+
+const dotColours = ['#D14B8C','#6A8CC9','#3AADA8','#E8A838'];
+
+function generate(){
+  const nDoses = document.getElementById('n-doses').value;
+  const active = document.querySelector('input[name="active"]:checked').value;
+  const effect = document.querySelector('input[name="effect"]:checked').value;
+  const power  = document.getElementById('power').value;
+
+  if(!nDoses){ alert("Please select the number of doses."); return; }
+
+  // Resolve effect key -- moderate and small share same data for one-active-4-dose
+  const effectKey = effect;
+  const entry = LOOKUP[nDoses][active][effectKey] || LOOKUP[nDoses][active]['moderate'];
+  const pEntry = entry[power];
+
+  const total = pEntry.s1n + pEntry.s2n;
+
+  document.getElementById('res-s1n').textContent    = pEntry.s1n;
+  document.getElementById('res-s1-sub').textContent = `Across ${nDoses} doses + control (equal allocation)`;
+  document.getElementById('res-s2n').textContent    = pEntry.s2n;
+  document.getElementById('res-s2-sub').textContent = `Selected dose vs control (1:1) · ${power}% target`;
+  document.getElementById('res-total').textContent  = total;
+  document.getElementById('res-total-sub').textContent = `Stage 1 (${pEntry.s1n}) + Stage 2 (${pEntry.s2n}) · 1:2 ratio`;
+  document.getElementById('res-csr').textContent    = pEntry.csr;
+  document.getElementById('res-csr-sub').textContent = `Of simulations that continued to stage two`;
+
+  // Extrapolation note
+  const en = document.getElementById('extrap-note');
+  if(pEntry.extrap){
+    en.textContent = "The 90% power values for this scenario are extrapolated from the power curve observed in simulation. They should be treated as estimates and confirmed with a statistician before finalising your sample size.";
+    en.style.display = 'block';
+  } else {
+    en.style.display = 'none';
+  }
+
+  // Warnings
+  const wb = document.getElementById('warn-box');
+  let warnText = '';
+  if(active === 'multiple'){ warnText = WARN.multiple.any; }
+  if(active === 'one' && effect === 'small' && nDoses === '4'){ warnText = (warnText ? warnText + ' ' : '') + WARN.one.small_4; }
+  if(active === 'one' && effect === 'moderate' && nDoses === '4'){ warnText = (warnText ? warnText + ' ' : '') + WARN.one.moderate_4; }
+  if(effect === 'small'){
+    warnText = (warnText ? warnText + ' ' : '') + "Effect sizes below 0.4 will require considerably more participants than shown. These figures assume an effect of approximately 0.42 to 0.44.";
+  }
+  if(warnText){ document.getElementById('warn-text').innerHTML = warnText; wb.style.display='block'; }
+  else { wb.style.display='none'; }
+
+  // Guidance notes
+  const notes = (NOTES[active] && NOTES[active][effectKey]) ? NOTES[active][effectKey] : NOTES[active]['moderate'];
+  const priorNote = `<strong style="color:var(--text)">Prior specification:</strong> Extract the informative prior from the posterior mean and standard deviation of the selected dose at stage one. Pre-specify sensitivity analyses multiplying the prior variance by 2, 5 and 10 to demonstrate robustness to prior misspecification. When the correct dose is selected, results are negligibly affected by prior width in the majority of simulations.`;
+
+  document.getElementById('guidance-rows').innerHTML =
+    notes.map((n,i) => `
+      <div class="info-row">
+        <div class="info-dot" style="background:${dotColours[i % dotColours.length]}"></div>
+        <div>${n}</div>
+      </div>`).join('') +
+    `<div class="info-row">
+       <div class="info-dot" style="background:#E8A838"></div>
+       <div>${priorNote}</div>
+     </div>`;
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function reset(){
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('n-doses').value = '';
+  document.querySelector('input[name="active"][value="one"]').checked = true;
+  document.querySelector('input[name="effect"][value="small"]').checked = true;
+  document.getElementById('power').value = '80';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
